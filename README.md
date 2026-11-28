@@ -1,81 +1,152 @@
+<div align="center">
+
+<img src="app/public/icons/icon-192.png" alt="World Clock logo" width="96" height="96">
+
 # World Clock
 
-A self-hosted world clock — add any city, see its time update live, all synced from real internet time servers when you're online, and still fully working from your device's own clock when you're not. No build step, no dependencies — it runs directly on the official `node` image with your code just mounted in as files, exactly like Simple Contacts.
+**Accurate clocks for every time zone you care about, synchronised with public NTP servers.**
 
-## What's in this folder
+![Node.js 20](https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![ZimaOS / CasaOS](https://img.shields.io/badge/ZimaOS%20%2F%20CasaOS-ready-4c8bf5)
 
+</div>
+
+---
+
+## Overview
+
+World Clock shows the current time in as many cities and time zones as you like, each as a card with an analog face and a digital readout. Your list is saved on your server, so it looks the same on every device you open it on.
+
+The server checks the real time against six well-known public time servers and the page uses that result instead of trusting the clock of your device. If the time servers cannot be reached, the page keeps working with your device clock and says so.
+
+## Screenshot
+
+![World Clock with pinned clocks](docs/screenshots/pinned.png)
+
+> The screenshot was taken in a test environment without internet access. The synchronisation indicator at the top shows the state you see when the time servers respond, and the list of cities is an example.
+
+## Features
+
+- Analog and digital clock for every time zone, with the day, UTC offset and how far ahead of or behind your own time it is.
+- A "This device" card for your own time zone.
+- **Pinned** and **All clocks** views, so you can keep a short list in front.
+- Search by city or country when adding a clock.
+- **Time travel**: a slider that shows every clock at another moment, to plan calls and meetings.
+- Drag and drop to reorder clocks.
+- Time synchronised with six public NTP servers (Google, Cloudflare, Microsoft, Apple, NIST and the NTP Pool). A sync pill shows how many of them answered, and you can force a new sync from the menu.
+- Add or remove every time zone in one step.
+- 12-hour or 24-hour display, following your browser's regional setting.
+- Export and import your clock list as a backup file.
+- Installable as a web app, with a service worker that keeps the interface available offline.
+- No dependencies and no database.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Browser["Browser<br/>clock cards and time travel"] -->|"GET /api/time"| Server["Node.js server<br/>built-in modules only, port 8080"]
+    Server -->|"NTP over UDP port 123"| NTP["Google, Cloudflare, Microsoft,<br/>Apple, NIST, NTP Pool"]
+    Server -->|"median offset, cached for 60 s"| Browser
+    Browser -->|"clock list"| Server
+    Server --> File[("data/clocks.json")]
+    Server --> Zones["tz-countries.json<br/>city and country search"]
 ```
+
+The server asks all six time servers, takes the median of the offsets that answer, and sends that offset to the browser. The browser then draws the clocks from that corrected time.
+
+## Project structure
+
+```text
 world-clock/
-├── app/                  ← the app itself, goes in ZimaOS's file manager
-│   ├── server.js
-│   ├── tz-countries.json   ← timezone → country table (powers country search)
-│   └── public/
+├── app/
+│   ├── server.js                   HTTP server, NTP client and REST API
+│   ├── tz-countries.json           Time zone to country data for search
+│   └── public/                     Web interface
 │       ├── index.html
-│       ├── styles.css
-│       ├── app.js
-│       ├── manifest.webmanifest
-│       ├── service-worker.js
-│       ├── fonts/
-│       └── icons/
-├── data/                 ← empty folder; this is where clocks.json will be saved
-└── docker-compose.yml    ← paste this into ZimaOS's "Custom Install"
+│       ├── app.js                  Interface logic
+│       ├── styles.css              Styles
+│       ├── service-worker.js       Offline cache for the interface
+│       ├── manifest.webmanifest    Web app manifest
+│       ├── fonts/                  Bundled font files
+│       └── icons/                  App icons
+├── data/
+│   └── .gitkeep                    Placeholder so the folder exists in the repository
+├── docker-compose.yml              Docker Compose file for ZimaOS / CasaOS
+└── docs/
+    └── screenshots/                Images used in this README
 ```
 
-## Installing on ZimaOS, using only the web UI
+## Installation on ZimaOS or CasaOS
 
-**1. Copy the files onto ZimaOS**
+### 1. Copy the files to your server
 
-Open the ZimaOS **Files** app and create a folder, for example:
-`/DATA/AppData/world-clock/`
+Create the folder `/DATA/AppData/world-clock/app` on your server and copy the **contents** of the repository's `app` folder into it, so that `server.js` sits directly inside `/DATA/AppData/world-clock/app`. The `data` folder is created for you, and the `docs` folder and the compose file do not need to be copied.
 
-Inside it, upload:
-- the `app` folder (with `server.js` and `public/` inside it)
-- an empty `data` folder
-
-So you end up with `/DATA/AppData/world-clock/app/server.js` and `/DATA/AppData/world-clock/data/` (empty, for now).
-
-*(If your ZimaOS uses a different root than `/DATA`, just note the actual path shown in the Files app — you'll use it in step 3.)*
-
-**2. Open the Custom Install screen**
-
-In the ZimaOS App Store, choose **Install a Custom App** (sometimes labeled **Custom Install** on the app card, or a "Docker Compose" tab in the install dialog).
-
-**3. Paste the compose file**
-
-Open `docker-compose.yml` from this folder, copy its contents, and paste it into the Docker Compose box. Before submitting, check the two `source:` paths under `volumes:` — they need to match wherever you actually put the `app` and `data` folders in step 1. They're currently set to:
+```text
+/DATA/AppData/world-clock/
+├── app/
+│   ├── server.js            <- copy
+│   ├── tz-countries.json    <- copy
+│   └── public/              <- copy the whole folder
+└── data/                    <- created automatically
+    └── clocks.json              your list of clocks
 ```
-/DATA/AppData/world-clock/app
-/DATA/AppData/world-clock/data
+
+### 2. Add the app
+
+1. Open the **Custom Install** option in your ZimaOS or CasaOS dashboard.
+2. Choose **Import** and paste the contents of `docker-compose.yml`.
+3. Click **Install**.
+
+There is no dependency download, so the app starts straight away. Open `http://<server-ip>:8089`.
+
+## Configuration
+
+| Variable | Default in compose | Description |
+| --- | --- | --- |
+| `PORT` | `8080` | Port inside the container. The compose file publishes it on host port `8089`. |
+| `DATA_DIR` | `/data` | Folder where `clocks.json` is stored. |
+
+For time synchronisation the container must be able to send UDP traffic to port `123` on the internet. This is allowed by default on a normal Docker network.
+
+## Usage
+
+1. Open the page. Your own time zone is shown as **This device**.
+2. Use the search box to find a city or country, and add it as a clock.
+3. Pin the clocks you want to see first, and switch between **Pinned** and **All clocks**.
+4. Drag the cards to change their order.
+5. Click **Time travel** and move the slider to see every clock at another moment.
+6. Open the **...** menu to force a new sync, add or remove all time zones, or export and import your clock list.
+
+## Data and backups
+
+Your clock list is stored in `/DATA/AppData/world-clock/data/clocks.json`. Copy that file to back it up, or use **Export backup** in the menu.
+
+## Security notes
+
+- World Clock has no login. Anyone who can reach the server can change the clock list, which holds nothing sensitive. Run it on a trusted network.
+- The server only makes outbound NTP requests to the six public time servers listed above.
+- If you expose the app outside your home network, put it behind HTTPS, for example with a reverse proxy.
+
+## Run without Docker
+
+You need Node.js 20 or newer. There is nothing to install.
+
+```bash
+cd app
+mkdir -p ../data
+PORT=8080 DATA_DIR=../data node server.js
 ```
-Edit those two lines if your folder path is different.
 
-**4. Submit / Install**
+Open `http://localhost:8080`.
 
-ZimaOS will pull the standard `node:20-alpine` image (no custom build needed) and start the container.
+## Troubleshooting
 
-**5. Open it**
-
-Visit `http://<your-zimaos-ip>:8089` from any device on your network — phone, laptop, tablet. If port 8089 is already taken, change the `published:` value in the compose file before installing.
-
-## Installing it like an app on your phone
-
-Open that address in your phone's browser, then use **Add to Home Screen** (Safari) or **Install app** (Chrome). It'll get its own icon and open full-screen, no browser bar — a real app on your home screen, backed by your own server.
-
-## Pins, tabs, search and time travel
-
-- **Two tabs:** *Pinned* (the clocks you care about) and *All clocks*. Tap the 📌 on any card to pin or unpin it. Pins are saved on the server, so every device sees the same ones. The app reopens on the tab you used last. Adding a clock while on the Pinned tab pins it automatically.
-- **Search** works on both tabs and matches city name, your own label, country, region and UTC offset (try `japan`, `asia`, or `+6`). The Add-a-clock sheet searches countries too.
-- **Time travel:** tap the *Time travel* button and drag the slider (from 24 hours back to 48 hours ahead) to see what time it is in every city at that moment. Tap *Back to now* to return to live time.
-- Each card shows how far ahead or behind your device it is, and a sun or moon for day or night there (6:00 to 18:00 counts as day).
-
-## How the time sync works
-
-The server queries six independent public time servers directly over NTP — Google, Cloudflare, Microsoft, Apple, NIST, and the NTP Pool — takes the median offset from whichever respond, and hands that corrected time to the browser. You can see exactly which servers answered, their round-trip time, and the resulting offset by tapping the sync pill in the top bar.
-
-**If your server's internet connection drops, the app keeps working.** Every clock falls back to using the server/device's own system clock instead — nothing freezes or errors out, it just quietly stops correcting for drift until a time server is reachable again. The sync pill turns from green ("Synced • n/6 servers") to a neutral "Offline · device clock" so you always know which mode you're in.
-
-Your saved list of cities is stored server-side in `data/clocks.json`, so every device that opens the same URL sees the same clocks — add a city from your phone, see it on your laptop too.
-
-## Backups
-
-Use the "⋯" menu in the app to **Export** a JSON backup any time, or **Import** one back in. Your live data also just sits as a plain file at `data/clocks.json` in the folder you made in step 1, so you can copy it directly from the Files app too.
+| Problem | What to check |
+| --- | --- |
+| The sync pill says "Offline · device clock" | The server could not reach any time server. Check that outbound UDP port `123` is allowed on your network, then use **Force re-sync** in the menu. |
+| The page does not load | Make sure `server.js` is directly inside `/DATA/AppData/world-clock/app`. |
+| My clocks disappeared after reinstalling | The `data` folder must stay mounted at `/data`. Do not delete it. |
+| The port is already in use | Another app uses `8089`. Change the first number in the `ports` entry. |
